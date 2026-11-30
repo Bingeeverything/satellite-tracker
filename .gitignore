@@ -10,4 +10,5 @@ phases/*
 !phases/distance_calculate.py
 historical_active.json
 Result Image.jpg
+verified_overlay.jpg
 __pycache__

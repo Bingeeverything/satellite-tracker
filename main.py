@@ -20,7 +20,7 @@ load_dotenv()
 
 #created a env file to store my exiftool file location
 exiftool_path = os.getenv("EXIFTOOL_PATH", "exiftool")
-dng_path = "images/20250420_223850.dng"
+dng_path = "images/RUIDd0054f2428904afcb77af9bc53dc4445.dng"
 
 # Master dictionary to hold data for all files
 all_image_data = {}
@@ -119,12 +119,12 @@ if __name__ == "__main__":
 
     _, thresh_img = cv2.threshold(signal, 6, 255, cv2.THRESH_BINARY)
 
-    # total_cols = binary_image.shape[1]
-    # start_index = total_cols//3
-    # cropped_image = binary_image[:, start_index:]
-
     # Detect points that form a line
-    lines = cv2.HoughLinesP(thresh_img, 1, np.pi/180, 150, minLineLength=200, maxLineGap=10)
+    """IF some buildiing here, hide it with this"""
+    thresh_img[0:1010, 0:1310] = 0
+    thresh_img[2450:3000, 0:1200] = 0
+    lines = cv2.HoughLinesP(thresh_img, 1, np.pi/180, 150, minLineLength=200, maxLineGap=40)
+
 
     #coordinates
     coordinates = []
@@ -139,10 +139,6 @@ if __name__ == "__main__":
             cv2.line(thresh_img, (x1, y1), (x2, y2), 255, 3)
     else:
         print("Warning: No lines met the length requirement. The sky mask remains clear.")
-
-    # Save result as a clean black-and-white binary image
-    cv2.imwrite("Result Image.jpg", thresh_img)
-    cv2.waitKey(0)
 
     # Save result as a clean black-and-white binary image
     cv2.imwrite("Result Image.jpg", thresh_img)
@@ -238,7 +234,7 @@ if __name__ == "__main__":
     for coord in coordinates:
         (x0_start, y0_start), (x0_end, y0_end) = (tuple(map(int, pt)) for pt in coord)
         best_sat = None
-        lowest_error = 20.0
+        lowest_error = 100.0
         M = 10
         for satellit in visible_satellites.items():
             (sat_name, [X_start, Y_start, X_end, Y_end]) = satellit
@@ -269,6 +265,19 @@ if __name__ == "__main__":
 
     for best_sata, coorda in final_list.items():
         cv2.line(final_image, coorda[0], coorda[1], (0, 255, 0), 3)
+        text_pos = (coorda[0][0] + 10, max(20, coorda[0][1] - 10))
+
+        cv2.putText(
+            img=final_image,
+            text=str(best_sata),
+            org=text_pos,
+            fontFace=cv2.FONT_HERSHEY_SIMPLEX,
+            fontScale=0.7,
+            color=(0, 255, 0),
+            thickness=2,
+            lineType=cv2.LINE_AA
+        )
+
 
         print(f"Streak Detected from Pixel {coorda[0]} to {coorda[1]} matches the trajectory of satellite {best_sata}")
     cv2.imwrite("verified_overlay.jpg", final_image)

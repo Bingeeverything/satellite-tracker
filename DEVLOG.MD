@@ -28,3 +28,6 @@ and then calculated them in degrees and     K = np.array([
 {added a human readable f print and not sure why the output is like this - Streak Detected from Pixel L to A matches the trajectory of satellite ((np.int32(1091), np.int32(732)), (np.int32(1095), np.int32(463)))
 where does the L and A come from
 oh right  i swapped the variables assigning the final list and now it works}
+
+- Monday November 30
+{added a streak name close to the strak with color, removed the building from the thresh img to test, got confused with numpy indexeing of rows and columns, accidently oput it after hough lines functiomn and spent time wondering why isnt it working, checked different hardcoded things to fix next, and then also testing on other images,, i would also neeed more star images tonight to check my work against}

@@ -8,6 +8,8 @@ phases/*
 !phases/stars_match.py
 !phases/radian_convert.py
 !phases/distance_calculate.py
+!phases\database_generator.py
+!phases\__init__.py
 historical_active.json
 Result Image.jpg
 verified_overlay.jpg

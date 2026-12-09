@@ -1,6 +1,5 @@
 import os
 from datetime import datetime, timedelta
-
 import cv2
 import exiftool
 import numpy as np
@@ -9,10 +8,11 @@ from dotenv import load_dotenv
 
 from phases import (
     celestial_to_cartesian,
-    convert_dng_to_fits,
     download_historical_data,
     point_to_line_distance,
     satellite_locator,
+    get_camera_pointing,
+    database_generate
 )
 
 #Load variables from the .env file
@@ -53,10 +53,9 @@ date_after = base_date + timedelta(days = 1)
 date_after = date_after.strftime("%Y-%m-%d")
 epoch_range = f"{date_before}--{date_after}"
 print(epoch_range)
-print(all_image_data)
 print(image_data)
 
-Length, Width = all_image_data.get("ImageSize", "4000 3000").split()
+Width, Length = image_data.get("ImageSize", "0 0").split()
 Length = int(Length)
 Width = int(Width)
 
@@ -67,6 +66,13 @@ if __name__ == "__main__":
         download_historical_data(epoch_range)
     else:
         print("Historical data found locally. Bypassing API download.")
+
+    db_path = r".venv\Lib\site-packages\tetra3\data\tetra_database.npz"
+    if not os.path.exists(db_path):
+        print("tetra Database doesnt exist, generating")
+        database_generate()
+    else:
+        print("tetra database exists, bypassing download")
 
     if has_gps:
         user_gps = image_data.get("GPSPosition")
@@ -82,17 +88,17 @@ if __name__ == "__main__":
             print("Invalid numerical input. Aborting.")
             exit(1)
 
-    # Write the new coordinates to the DNG file
-    print(f"Writing GPS data to {dng_path}...")
-    with exiftool.ExifToolHelper(executable=exiftool_path) as et:
-        et.set_tags(
-            [dng_path],
-            tags={
-                "GPSPosition": user_gps,
-                "GPSAltitude": user_alt,
-            },
-            params=["-overwrite_original"]
-        )
+        # Write the new coordinates to the DNG file
+        print(f"Writing GPS data to {dng_path}...")
+        with exiftool.ExifToolHelper(executable=exiftool_path) as et:
+            et.set_tags(
+                [dng_path],
+                tags={
+                    "GPSPosition": user_gps,
+                    "GPSAltitude": user_alt,
+                },
+                params=["-overwrite_original"]
+            )
 
     all_image_data[dng_path]["GPSPosition"] = user_gps
     all_image_data[dng_path]["GPSAltitude"] = user_alt
@@ -121,8 +127,9 @@ if __name__ == "__main__":
 
     # Detect points that form a line
     """IF some buildiing here, hide it with this"""
-    thresh_img[0:1010, 0:1310] = 0
-    thresh_img[2450:3000, 0:1200] = 0
+    # thresh_img[0:1010, 0:1310] = 0
+    # thresh_img[2450:3000, 0:1200] = 0
+    
     lines = cv2.HoughLinesP(thresh_img, 1, np.pi/180, 150, minLineLength=200, maxLineGap=40)
 
 
@@ -142,51 +149,23 @@ if __name__ == "__main__":
 
     # Save result as a clean black-and-white binary image
     cv2.imwrite("Result Image.jpg", thresh_img)
-    cv2.waitKey(0)
 
-    filename = os.path.basename(dng_path)
-    file_base = os.path.splitext(filename)[0]
-    output_jpg_path = os.path.join("images", f"{file_base}.jpg")
-    start_offset = all_image_data[dng_path].get("PreviewImageStart")
-    length_bytes = all_image_data[dng_path].get("PreviewImageLength")
-    if start_offset and length_bytes:
-        png_image = convert_dng_to_fits(dng_path, output_jpg_path)
-    else:
-        print(f"Error: Embedded preview data missing from Exif tags for {dng_path}")
+    database = database_generate()
+    FOV = image_data.get("FOV")
+    header = get_camera_pointing(scaled_image, FOV)
+    print(header)
 
-    
-    #header = get_camera_pointing(png_image)
-
-    image_points = np.array([
-    [851.0, 2356.0],  # Alpha Centauri A
-    [1085.0, 2271.0], # Hadar
-    [1526.0, 2205.0], # Beta Crucis
-    [1621.0, 2400.0]  # Alpha Crucis
-    ], dtype=np.float32)
-
-    # 2. The 3D Celestial Coordinates (RA, Dec in Decimal Degrees)
-    celestial_coords = [
-        (220.34375, -60.94042), # Alpha Centauri A
-        (211.41500, -60.49597), # Hadar
-        (192.31042, -59.82967), # Beta Crucis
-        (187.01208, -63.24222)  # Alpha Crucis
-    ]
-
-    # 3. Convert to Cartesian using your helper function
-    object_points = np.array(
-        [celestial_to_cartesian(ra, dec) for ra, dec in celestial_coords], 
-        dtype=np.float32
-    )
+    #now need to check if RA and others are not none, and this is for my camera, different from what we get in phases\time_earth_satellites.py
 
     # 4. Lens Distortion (Assuming a perfect pinhole camera)
     dist_coeffs = np.zeros((4, 1), dtype=np.float32)
 
     #the tangent fx and fy maths
     #4000 is the width of the image and cy and cy take their center points
-    fov_rad = np.radians(all_image_data.get("FOV", 76.0941493376305))
-    fx = fy = 4000 / (2 * np.tan(fov_rad / 2))
-    cx = Length / 2
-    cy = Width / 2
+    fov_rad = np.radians(image_data.get("FOV", 76.0941493376305))
+    fx = fy = Width / (2 * np.tan(fov_rad / 2))
+    cy = Length / 2
+    cx = Width / 2
 
     K = np.array([
     [fx, 0, cx],
@@ -196,10 +175,8 @@ if __name__ == "__main__":
 
     success, rotation_vector, translation_vector = cv2.solvePnP(object_points, image_points, K, dist_coeffs, flags=cv2.SOLVEPNP_SQPNP)
 
-    R_matrix, _ = cv2.Rodrigues(rotation_vector)
-    projecte, _ = cv2.projectPoints(object_points[0], rotation_vector, translation_vector, K, dist_coeffs)
-
-    exposure_minutes = 12    
+    exposure = input("please enter exposure in seconds: ")
+    exposure = int(exposure)
 
         # Check if the DNG data exists in your master dictionary
     if dng_path in all_image_data:
@@ -221,7 +198,7 @@ if __name__ == "__main__":
                                                                translation_vector=translation_vector,
                                                                K=K,
                                                                dist_coeffs=dist_coeffs,
-                                                               exposure_minutes=exposure_minutes)
+                                                               exposure = exposure)
 
         else:
             print("Error: Missing required GPSPosition or SubSecDateTimeOriginal tags.")

@@ -31,3 +31,9 @@ oh right  i swapped the variables assigning the final list and now it works}
 
 - Monday November 30
 {added a streak name close to the strak with color, removed the building from the thresh img to test, got confused with numpy indexeing of rows and columns, accidently oput it after hough lines functiomn and spent time wondering why isnt it working, checked different hardcoded things to fix next, and then also testing on other images,, i would also neeed more star images tonight to check my work against}
+
+-wednesday December 9
+{apparently the tera database that i needed to dowbload from a website was offline due to a cybersecurity issue so i had to go to internet archive lmao, even that didnt work, so downloaded from harvard servers.
+tetra3 was written for NumPy 1.x and calls np.math, which was completely removed in NumPy 2.0+ (since np.math was just an alias for Python's built-in math module). more bad stuff that happened
+this is the first time im seeing such a thing, downloading things made by the european space aganecy, downloading stuff from harvard, having to take care of 3 year old stuff 
+its still failing, the ra, dec is still None. not sure why }

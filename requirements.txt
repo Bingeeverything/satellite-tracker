@@ -7,3 +7,4 @@ pytz
 skyfield
 spacetrack
 astroquery #a third party wrapper for astronomy net
+tetra3

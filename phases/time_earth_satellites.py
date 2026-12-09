@@ -1,21 +1,19 @@
 import json
 from datetime import datetime, timedelta
-
 import cv2
 import numpy as np
 from skyfield.api import EarthSatellite, load, wgs84
-
 from .radian_convert import celestial_to_cartesian
 
 
-def satellite_locator(SubSecDateTimeOriginal, lat, lon, rotation_vector, translation_vector, K, dist_coeffs, exposure_minutes = 12):
+def satellite_locator(SubSecDateTimeOriginal, lat, lon, rotation_vector, translation_vector, K, dist_coeffs, exposure = 30):
     #Time Setup
     ts = load.timescale()
     bluffton = wgs84.latlon(lat, lon)
     time_string = SubSecDateTimeOriginal
     iso_string = time_string.replace(":", "-", 2)
     dt = datetime.fromisoformat(iso_string)
-    dt_end = dt + timedelta(minutes=exposure_minutes)
+    dt_end = dt + timedelta(seconds = exposure)
     t = ts.from_datetime(dt)
     t_end = ts.from_datetime(dt_end)
 

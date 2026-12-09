@@ -78,6 +78,7 @@ python main.py
 The script will cache the historical orbital catalog (historical_active.json), correlate detected streaks against visible satellites, print matched NORAD designations with pixel coordinates, and export verified_overlay.jpg[cite: 5].
 
 Roadmap
+
 Phase 1 (Complete): End-to-end Python prototype for long-exposure streak detection and SGP4 catalog correlation[cite: 5, 7].
 
 Phase 2 (Planned): Port the vision pipeline to C++ for high-speed rapid-burst imagery to extract millisecond radiometric light curves and estimate the tumble rate and cross-section of uncooperative space debris[cite: 5, 7].

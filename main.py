@@ -5,9 +5,10 @@ import exiftool
 import numpy as np
 import tifffile
 from dotenv import load_dotenv
+import sys
 
 from phases import (
-    celestial_to_cartesian,
+    radian_converter,
     download_historical_data,
     point_to_line_distance,
     satellite_locator,
@@ -60,19 +61,12 @@ Length = int(Length)
 Width = int(Width)
 
 if __name__ == "__main__":
-
-    if not os.path.exists('historical_active.json'):
+    history_file = f"{epoch_range}.json"
+    if not os.path.exists(history_file):
         print("Historical data not found locally. Initiating download...")
         download_historical_data(epoch_range)
     else:
         print("Historical data found locally. Bypassing API download.")
-
-    db_path = r".venv\Lib\site-packages\tetra3\data\tetra_database.npz"
-    if not os.path.exists(db_path):
-        print("tetra Database doesnt exist, generating")
-        database_generate()
-    else:
-        print("tetra database exists, bypassing download")
 
     if has_gps:
         user_gps = image_data.get("GPSPosition")
@@ -154,15 +148,23 @@ if __name__ == "__main__":
     FOV = image_data.get("FOV")
     header = get_camera_pointing(scaled_image, FOV)
     print(header)
+    #now need to check if RA and others are not none, and this is for my camera, different from what we get in phases\time_earth_satellites.py  
+    if header.get("RA") is None:
+        sys.exit("No Right Ascension found, try again")
 
-    #now need to check if RA and others are not none, and this is for my camera, different from what we get in phases\time_earth_satellites.py
+    FOV = header.get("FOV")
+    RA = header.get("RA")
+    Dec = header.get("Dec")
+    Roll = header.get("Roll")
+
+    RA, Dec, Roll = radian_converter(RA, Dec, Roll)
 
     # 4. Lens Distortion (Assuming a perfect pinhole camera)
     dist_coeffs = np.zeros((4, 1), dtype=np.float32)
 
     #the tangent fx and fy maths
     #4000 is the width of the image and cy and cy take their center points
-    fov_rad = np.radians(image_data.get("FOV", 76.0941493376305))
+    fov_rad = np.radians(FOV)
     fx = fy = Width / (2 * np.tan(fov_rad / 2))
     cy = Length / 2
     cx = Width / 2
@@ -173,8 +175,9 @@ if __name__ == "__main__":
     [0, 0, 1]
     ], dtype=np.float32)
 
-    success, rotation_vector, translation_vector = cv2.solvePnP(object_points, image_points, K, dist_coeffs, flags=cv2.SOLVEPNP_SQPNP)
-
+    #converting the rotational vector
+    rotatioal_vector = cv2.Rodrigues
+    
     exposure = input("please enter exposure in seconds: ")
     exposure = int(exposure)
 

@@ -2,15 +2,18 @@
 images/
 .vscode/
 .env
+
 phases/*
 !phases/time_earth_satellites.py
 !phases/download_history.py
 !phases/stars_match.py
 !phases/radian_convert.py
 !phases/distance_calculate.py
-!phases\database_generator.py
 !phases\__init__.py
 historical_active.json
 Result Image.jpg
 verified_overlay.jpg
 __pycache__
+tetra_database.npz
+# Ignore downloaded Space-Track epoch range JSON files
+????-??-??--????-??-??.json

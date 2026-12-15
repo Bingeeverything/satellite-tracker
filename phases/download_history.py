@@ -23,10 +23,10 @@ def download_historical_data(epoch_range):
         format='json'
     )
     
-    filename = 'historical_active.json'
+    filename = f"{epoch_range}.json"
     with open(filename, 'w') as f:
         if isinstance(data, str): 
             f.write(data)
         else:
             json.dump(data, f, indent=4)
-    print("historical_active.json is ready!")
+    print(f"{filename} is ready!")

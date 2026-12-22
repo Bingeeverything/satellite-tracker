@@ -67,6 +67,12 @@ if __name__ == "__main__":
         download_historical_data(epoch_range)
     else:
         print("Historical data found locally. Bypassing API download.")
+    DB_PATH = os.path.abspath("tetra_database.npz")
+    if not os.path.exists(DB_PATH):
+        database = database_generate()
+    else:
+        print("Tetra Database found, skipping new database generation")
+
 
     if has_gps:
         user_gps = image_data.get("GPSPosition")
@@ -144,7 +150,6 @@ if __name__ == "__main__":
     # Save result as a clean black-and-white binary image
     cv2.imwrite("Result Image.jpg", thresh_img)
 
-    database = database_generate()
     FOV = image_data.get("FOV")
     header = get_camera_pointing(scaled_image, FOV)
     print(header)
@@ -159,13 +164,36 @@ if __name__ == "__main__":
 
     RA, Dec, Roll = radian_converter(RA, Dec, Roll)
 
+    # 1. Forward arrow: where the center pixel points in 3D sky coordinates
+    z_cam = np.array([
+        np.cos(Dec) * np.cos(RA),
+        np.cos(Dec) * np.sin(RA),
+        np.sin(Dec),
+    ], dtype=np.float32)
+
+    # 2. Flat reference arrows tangent to the sky at (RA, Dec)
+    east = np.array([-np.sin(RA), np.cos(RA), 0.0], dtype=np.float32)
+    north = np.cross(z_cam, east)
+
+    # 3. Spin those arrows by Roll to match sensor Right (+X) and Down (+Y)
+    x_cam = -np.cos(Roll) * east - np.sin(Roll) * north
+    y_cam = np.sin(Roll) * east - np.cos(Roll) * north
+
+    # 4. Pack the 3 arrows as rows of the 3x3 rotation matrix R
+    R = np.vstack([x_cam, y_cam, z_cam]).astype(np.float32)
+    print("det(R):", np.linalg.det(R))  # Sanity check: should be ~1.0 (not -1.0)
+
+    # 5. Compress R into the 3x1 vector OpenCV expects, with zero position shift
+    rotation_vector, _ = cv2.Rodrigues(R)
+    translation_vector = np.zeros((3, 1), dtype=np.float32)
+
     # 4. Lens Distortion (Assuming a perfect pinhole camera)
     dist_coeffs = np.zeros((4, 1), dtype=np.float32)
 
     #the tangent fx and fy maths
+    #also coverting fov to radians, which will give real focal length
     #4000 is the width of the image and cy and cy take their center points
-    fov_rad = np.radians(FOV)
-    fx = fy = Width / (2 * np.tan(fov_rad / 2))
+    fx = fy = Width / (2 * np.tan(np.radians(FOV)/ 2))
     cy = Length / 2
     cx = Width / 2
 
@@ -174,12 +202,9 @@ if __name__ == "__main__":
     [0, fy, cy],
     [0, 0, 1]
     ], dtype=np.float32)
-
-    #converting the rotational vector
-    rotatioal_vector = cv2.Rodrigues
     
     exposure = input("please enter exposure in seconds: ")
-    exposure = int(exposure)
+    exposure = float(exposure)
 
         # Check if the DNG data exists in your master dictionary
     if dng_path in all_image_data:
@@ -189,12 +214,12 @@ if __name__ == "__main__":
 
         # Verify both values were successfully extracted before processing
         if GPSPosition and SubSecDateTimeOriginal:
-            # ExifTool separates Composite:GPSPosition using a comma and space
+            # ExifTool separates Composite:GPSPosition using space
             lat, lon = GPSPosition.split(" ")
             lat = float(lat)
             lon = float(lon)
             # Execute your satellite timing function
-            visible_satellites = satellite_locator(SubSecDateTimeOriginal, 
+            visible_satellites = satellite_locator(Length, Width, epoch_range, SubSecDateTimeOriginal, 
                                                                lat, 
                                                                lon, 
                                                                rotation_vector=rotation_vector,
@@ -239,13 +264,18 @@ if __name__ == "__main__":
                     best_sat = sat_name
 
         if best_sat is not None:
-            final_list[best_sat] =  ((x0_start, y0_start), (x0_end, y0_end))
+            final_list.setdefault(best_sat, []).append(((x0_start, y0_start), (x0_end, y0_end)))
+
     print(final_list.items())
     final_image = cv2.cvtColor(scaled_image, cv2.COLOR_GRAY2BGR)
 
-    for best_sata, coorda in final_list.items():
-        cv2.line(final_image, coorda[0], coorda[1], (0, 255, 0), 3)
-        text_pos = (coorda[0][0] + 10, max(20, coorda[0][1] - 10))
+    for best_sata, segments in final_list.items():
+        for seg in segments:
+            cv2.line(final_image, seg[0], seg[1], (0, 255, 0), 3)
+            print(f"Streak Detected from Pixel {seg[0]} to {seg[1]} matches the trajectory of satellite {best_sata}")
+
+        first_seg = segments[0]
+        text_pos = (first_seg[0][0] + 10, max(20, first_seg[0][1] - 10))
 
         cv2.putText(
             img=final_image,
@@ -259,5 +289,15 @@ if __name__ == "__main__":
         )
 
 
-        print(f"Streak Detected from Pixel {coorda[0]} to {coorda[1]} matches the trajectory of satellite {best_sata}")
+    for sat_name, [X_start, Y_start, X_end, Y_end] in visible_satellites.items():
+        pt1 = (int(X_start), int(Y_start))
+        pt2 = (int(X_end), int(Y_end))
+        cv2.line(final_image, pt1, pt2, (0, 0, 255), 2)
+        cv2.circle(final_image, pt1, 6, (0, 0, 255), -1)
+
+    # Layer 2: All detected Hough streaks (Cyan)
+    for coord in coordinates:
+        (x0_start, y0_start), (x0_end, y0_end) = (tuple(map(int, pt)) for pt in coord)
+        cv2.line(final_image, (x0_start, y0_start), (x0_end, y0_end), (255, 255, 0), 4)
+    
     cv2.imwrite("verified_overlay.jpg", final_image)

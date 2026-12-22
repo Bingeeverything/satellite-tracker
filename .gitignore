@@ -13,6 +13,7 @@ phases/*
 historical_active.json
 Result Image.jpg
 verified_overlay.jpg
+debug_centroids.jpg
 __pycache__
 tetra_database.npz
 # Ignore downloaded Space-Track epoch range JSON files

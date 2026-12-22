@@ -37,3 +37,13 @@ oh right  i swapped the variables assigning the final list and now it works}
 tetra3 was written for NumPy 1.x and calls np.math, which was completely removed in NumPy 2.0+ (since np.math was just an alias for Python's built-in math module). more bad stuff that happened
 this is the first time im seeing such a thing, downloading things made by the european space aganecy, downloading stuff from harvard, having to take care of 3 year old stuff 
 its still failing, the ra, dec is still None. not sure why }
+
+-Wednesday December 16
+{finally used my itself with tetra to get the centroids, and star locations, so its not hardcoded anymore
+although this took way too long, and i had to stop so much, because after minutes of waiting for data to generate, it generateed nothing, and i had to change my settings so many times.}\
+
+-Tuesday December 22
+{the database generator works fine, had the ai help me with the x cam, y and z cam, rotation vectors, and then using it to bridge the final result
+- forgot to include the part where the name of the historical active json is just the time frame in time earth satellites
+-forgot to change the hardcoded height and width in time earth satellties
+}

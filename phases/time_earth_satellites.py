@@ -6,7 +6,7 @@ from skyfield.api import EarthSatellite, load, wgs84
 from .radian_convert import celestial_to_cartesian
 
 
-def satellite_locator(SubSecDateTimeOriginal, lat, lon, rotation_vector, translation_vector, K, dist_coeffs, exposure = 30):
+def satellite_locator(height, width, epoch_range, SubSecDateTimeOriginal, lat, lon, rotation_vector, translation_vector, K, dist_coeffs, exposure = 30):
     #Time Setup
     ts = load.timescale()
     bluffton = wgs84.latlon(lat, lon)
@@ -19,7 +19,7 @@ def satellite_locator(SubSecDateTimeOriginal, lat, lon, rotation_vector, transla
 
     print("Current UTC:", t.utc_datetime())
 
-    name = 'historical_active.json' 
+    name = f"{epoch_range}.json"
 
     # Bypass the URL download entirely and open the local historical file
     with open(name, 'r') as f:
@@ -57,8 +57,8 @@ def satellite_locator(SubSecDateTimeOriginal, lat, lon, rotation_vector, transla
 
             
         if (
-        (0 <= X_start <= 4000 and 0 <= Y_start <= 3000)
-        or (0 <= X_end <= 4000 and 0 <= Y_end <= 3000) ):
+        (0 <= X_start <= width and 0 <= Y_start <= height)
+        or (0 <= X_end <= width and 0 <= Y_end <= height) ):
             if alt.degrees >= 0:
                 visible_satellites[sat.name] = [X_start ,Y_start, X_end, Y_end]
 

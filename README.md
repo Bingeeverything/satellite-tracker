@@ -1,84 +1,80 @@
-# VectorSky — Automated Satellite Pass Correlator
+# VectorSky
 
-An end-to-end astrophotography computer vision and orbital mechanics pipeline that detects satellite streaks in long-exposure smartphone RAW images and correlates them against historical NORAD orbital catalogs to identify the exact spacecraft crossing the frame.
+A Python tool (work in progress) that takes long-exposure night-sky `.dng` photos from a smartphone, detects satellite streaks, plate solves the starfield offline, and matches those streaks against historical NORAD orbital data to figure out which satellite crossed the frame
 
----
+Tested primarily on 16-bit Linear DNG captures from a Samsung Galaxy S24 Ultra (~76° horizontal FOV).
 
-## System Architecture (Phase 1 Pipeline)
+## How it works
 
-1. **Radiometric Parsing & EXIF Extraction**
-   * Parses uncompressed 16-bit Linear DNG files (Samsung Expert RAW) using `tifffile` without demosaicing artifacts.
-   * Computes an unweighted radiometric RGB mean ($I = \frac{R+G+B}{3}$) to preserve total photon flux across all visible wavelengths, followed by 99.9th-percentile clipping to prevent hot pixels from compressing dynamic range.
-   * Extracts millisecond-accurate capture timestamps (`SubSecDateTimeOriginal`), GPS coordinates, and optical Field of View (`FOV`) via `PyExifTool`.
+1. **Read raw image & metadata** — Loads the `.dng` with `tifffile` (averaging RGB channels into grayscale and scaling with 99.9th-percentile clipping to keep hot pixels from crushing the contrast) and pulls timestamp, GPS, and FOV tags with `ExifTool`.
+2. **Isolate streaks** — Subtracts a `151×151` Gaussian-blurred background using `cv2.subtract` to flatten out skyglow and the Milky Way without `uint8` underflow, thresholds the result, and extracts line segments with `cv2.HoughLinesP`.
+3. **Plate-solve the sky locally** — Runs ESA's `tetra3` against a local Yale Bright Star Catalog (`bsc5`) database to estimate the camera's `(RA, Dec, Roll)` and effective FOV without uploading to Astrometry.net.
+4. **Propagate historical orbits** — Downloads historical OMM/TLE data from Space-Track for the photo's ±1-day epoch window (cached locally), deduplicates by NORAD ID, and propagates satellite positions across the exposure window with `Skyfield` (SGP4).
+5. **Project & match** — Builds the camera rotation matrix `R` and intrinsic matrix `K`, filters out satellites below the horizon (`alt >= 0`) and behind the lens (`z_cam > 0`), projects the remaining tracks with `cv2.projectPoints`, and scores them against detected Hough streaks using a bounding-box check and perpendicular point-to-line distance.
 
-2. **High-Pass Background Subtraction & ROI Masking**
-   * Models low-frequency skyglow and Milky Way gradients using a large-kernel separable Gaussian blur (`151 × 151`) and removes them via OpenCV saturation subtraction (`cv2.subtract`) to avoid `uint8` integer underflow[cite: 5].
-   * Applies in-place NumPy slice masking to suppress foreground horizon clutter (buildings/trees) while preserving the native `4000 × 3000` sensor coordinate grid[cite: 5].
+## Sample outputs (WIP)
 
-3. **Streak Segmentation**
-   * Isolates linear orbital tracks from static point-source stars using the Probabilistic Hough Line Transform (`cv2.HoughLinesP`), outputting terminal pixel vectors `[((x1, y1), (x2, y2)), ...]`[cite: 5, 8].
+| Streak detection (`Result Image.jpg`) | Star-check diagnostic (`star_check.jpg`) |
+| :---: | :---: |
+| ![Detected streaks](verified_overlay.jpg) | ![Star check overlay](star_check.jpg) |
 
-4. **Orbital Propagation & Ephemeris Filtering**
-   * Queries historical Orbit Mean-Elements Message (OMM) JSON payloads from Space-Track (`gp_history`) bounded to the capture epoch window and caches results locally to comply with API rate limits[cite: 5].
-   * Deduplicates multi-epoch TLE updates in $O(N)$ time by NORAD catalog ID (`satnum`) and propagates topocentric positions (`Altitude`, `Azimuth`, `Range`) using **Skyfield** and the **SGP4** perturbation model[cite: 5].
+* **`Result Image.jpg`** — Binary output after background subtraction and thresholding, showing the streaks isolated from the Milky Way and static stars before matching.
+* **`star_check.jpg`** — Diagnostic overlay for checking whether `tetra3` and the OpenCV camera model (`R`, `K`, `dist_coeffs`) actually agree on fixed stars, completely separate from satellite timing or TLEs. Cyan rings mark detected stars (`matched_centroids`), yellow dots mark where those catalog stars project (`matched_stars`), and the white lines show the pixel error between them.
+* **`verified_overlay.jpg`** *(generated on run)* — Full-frame overlay plotting predicted satellite tracks in red, Hough streaks in cyan, and matched streaks in green.
 
-5. **Projective Geometric Correlator**
-   * Constructs a pinhole camera intrinsic matrix ($K$) from sensor resolution and horizontal FOV, pairs it with extrinsic camera attitude (plate-solved WCS / `cv2.solvePnP`), and projects 3D topocentric satellite trajectories onto the 2D sensor plane (`cv2.projectPoints`)[cite: 5].
-   * Matches detected Hough streaks against predicted orbital paths using bounding-box gating and perpendicular point-to-line Euclidean error scoring, rendering an annotated verification overlay (`verified_overlay.jpg`)[cite: 5].
+## Current status & known issues
 
----
+The full pipeline runs end to end, but match accuracy is still being tuned:
 
-## Hardware & Acquisition Profile
+* **Wide-angle distortion:** `tetra3` fits radial barrel distortion during plate solving, while `cv2.projectPoints` currently uses `dist_coeffs = 0`. On a ~76° smartphone lens this leaves ~150–350 px of residual error toward the edges (visible as the white lines in `star_check.jpg`).
+* **False-positive plate solves:** High-resolution frames (`8160×6120`) still need tighter centroid filtering and `tetra3` thresholds so the solver doesn't settle on weak matches.
+* **No Earth-shadow filter yet:** Satellites are filtered by horizon (`alt >= 0`) and camera direction (`z_cam > 0`), not whether they are sunlit or in eclipse.
+* **Manual inputs:** `dng_path` is currently hardcoded in `main.py` and exposure duration is entered via `input()`.
 
-* **Camera:** Samsung Galaxy S24 Ultra (Expert RAW — Astrophoto Mode)
-* **Sensor Resolution:** `4000 × 3000` (12 MP, 16-bit Linear DNG)[cite: 5]
-* **Optics:** 23 mm (35mm equivalent), `76.09°` Horizontal FOV[cite: 5]
-* **Typical Exposure:** 12-minute stacked computational tracking[cite: 5]
+## Setup
 
----
+### Requirements
+* Python 3.10+
+* [ExifTool](https://exiftool.org/) installed locally
+* A free [Space-Track.org](https://www.space-track.org/) account (for historical TLEs)
 
-## Project Structure
+### Install
 
-```text
-VectorSky/
-├── main.py                        # Pipeline orchestrator & geometric correlator
-├── phases/
-│   ├── download_history.py        # Space-Track gp_history API client & local caching
-│   ├── time_earth_satellites.py   # OMM deduplication & Skyfield SGP4 propagation
-│   └── plate_solver.py            # Astrometry.net blind plate-solving wrapper
-├── images/                        # Input .dng captures
-├── .env                           # Local credentials & binary paths (gitignored)
-└── verified_overlay.jpg           # Annotated output verification image
+```bash
+pip install numpy opencv-python tifffile pyexiftool skyfield spacetrack python-dotenv Pillow tetra3
 
 
-Setup & Installation
-1. Prerequisites
-Python 3.10+
 
-ExifTool installed locally on your system
+(Note: tetra3 calls np.math, which was removed in NumPy 2.0; phases/stars_match.py currently includes a small compatibility patch for it.)
 
-Free API accounts for Space-Track.org and Astrometry.net[cite: 5]
+Environment variables
 
-2. Install Python Dependencies
-Bash
-pip install numpy opencv-python tifffile pyexiftool skyfield spacetrack astroquery python-dotenv astropy
-3. Configure Environment Variables
-Create a .env file in the repository root[cite: 5]:
+Create a .env file in the project root:
 
-Code snippet
+
+
 EXIFTOOL_PATH="path/to/exiftool"
 SPACETRACK_EMAIL="your_email@example.com"
 SPACETRACK_PASSWORD="your_password"
-ASTROMETRY_API_KEY="your_astrometry_api_key"
-Usage
-Place a .dng capture in images/, update dng_path in main.py, and run:
 
-Bash
+
+
+
+Run
+
+Drop a .dng file into images/, point dng_path in main.py to it, and run:
+
 python main.py
-The script will cache the historical orbital catalog (historical_active.json), correlate detected streaks against visible satellites, print matched NORAD designations with pixel coordinates, and export verified_overlay.jpg[cite: 5].
 
-Roadmap
 
-Phase 1 (Complete): End-to-end Python prototype for long-exposure streak detection and SGP4 catalog correlation[cite: 5, 7].
+The first run builds tetra_database.npz and caches the Space-Track catalog for the image's date range.
 
-Phase 2 (Planned): Port the vision pipeline to C++ for high-speed rapid-burst imagery to extract millisecond radiometric light curves and estimate the tumble rate and cross-section of uncooperative space debris[cite: 5, 7].
+VectorSky/
+├── main.py                        # Main script, streak detection, projection & matching
+├── phases/
+│   ├── download_history.py        # Space-Track gp_history download & caching
+│   ├── stars_match.py             # Local tetra3 plate-solving wrapper
+│   └── time_earth_satellites.py   # TLE deduplication, Skyfield propagation & projection
+├── assets/                        # Images embedded in this README
+├── images/                        # Input .dng captures (gitignored)
+└── devlog.md                      # Build notes and debugging log

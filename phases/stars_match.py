@@ -1,6 +1,8 @@
 import math
 import os
 import numpy as np
+import cv2
+from phases import celestial_to_cartesian
 
 # Patch for NumPy 2.0+ compatibility with tetra3
 if not hasattr(np, "math"):
@@ -32,7 +34,7 @@ def get_camera_pointing(image, fov_estimate, save_debug_overlay=True):
         bg_sub_mode="local_median",
         downsample=1,
         min_area=5,
-        max_area=80,
+        max_area=250,
         binary_open=True,
     )
 
@@ -52,12 +54,15 @@ def get_camera_pointing(image, fov_estimate, save_debug_overlay=True):
         star_centroids=star_centroids,
         size=image_size,
         fov_estimate=fov,
-        fov_max_error=15,
+        fov_max_error=10,
         pattern_checking_stars=25,
-        match_radius=0.03,
+        match_radius=0.015,
         distortion=[-0.35, 0.05],
+        return_matches=True,
+        match_threshold=1e-9
     )
 
     print("FOV passed:", fov)
     print("Stars matched:", result.get("Matches"))
+
     return result

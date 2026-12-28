@@ -18,6 +18,8 @@ def satellite_locator(height, width, epoch_range, SubSecDateTimeOriginal, lat, l
     t_end = ts.from_datetime(dt_end)
 
     print("Current UTC:", t.utc_datetime())
+    print(f"dt",{dt})
+    print(f"sub sec time",{SubSecDateTimeOriginal})
 
     name = f"{epoch_range}.json"
 
@@ -33,6 +35,10 @@ def satellite_locator(height, width, epoch_range, SubSecDateTimeOriginal, lat, l
     sats = list(satellites_dict.values())
     visible_satellites = {}
 
+    #using a z cam > 0 filter using rodrigues
+    R , _ = cv2.Rodrigues(rotation_vector)
+    skipped = 0
+
     for sat in sats[:]:
         difference = sat - bluffton
         topocentric = difference.at(t)
@@ -45,6 +51,13 @@ def satellite_locator(height, width, epoch_range, SubSecDateTimeOriginal, lat, l
 
         X_start, Y_start, Z_start = celestial_to_cartesian(ra_deg, dec_deg)
         X_end, Y_end, Z_end = celestial_to_cartesian(ra_deg_end, dec_deg_end)
+
+        z_cam_start = np.dot(R[2], [X_start, Y_start, Z_start])
+        z_cam_end = np.dot(R[2], [X_end, Y_end, Z_end])
+
+        if z_cam_start <= 0 or z_cam_end <= 0:
+            skipped += 1
+            continue
 
         packaged = np.array([
         [[X_start, Y_start, Z_start]],  # Row 0: The t (Start) coordinates
@@ -68,6 +81,7 @@ def satellite_locator(height, width, epoch_range, SubSecDateTimeOriginal, lat, l
 
     sats = list(visible_satellites.values())
     print('Loaded', len(sats), 'historical satellites')
+    print("no of skipped lines are:", skipped)
     return visible_satellites
 
     

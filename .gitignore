@@ -9,11 +9,13 @@ phases/*
 !phases/stars_match.py
 !phases/radian_convert.py
 !phases/distance_calculate.py
-!phases\__init__.py
+!phases/database_generator.py
+!phases/__init__.py
 historical_active.json
 Result Image.jpg
-verified_overlay.jpg
+scaled_image.jpg
 debug_centroids.jpg
+
 __pycache__
 tetra_database.npz
 # Ignore downloaded Space-Track epoch range JSON files

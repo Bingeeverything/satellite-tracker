@@ -13,8 +13,9 @@ from phases import (
     point_to_line_distance,
     satellite_locator,
     get_camera_pointing,
-    database_generate
-)
+    database_generate,
+    celestial_to_cartesian
+    )
 
 #Load variables from the .env file
 load_dotenv()
@@ -117,7 +118,7 @@ if __name__ == "__main__":
     #making every pixel bigger than 255 to be m,ax 255
     clipping = np.clip(greyscale_image, None, max_pixel)
     scaled_image = ((clipping / max_pixel) * 255).astype('uint8')
-    print(scaled_image)
+    cv2.imwrite("scaled_image.jpg", scaled_image)
 
     #blurring the image, and then subtracting the blur from the original image to leave just the trails
     blurred = cv2.GaussianBlur(scaled_image, (151,151), 0)
@@ -265,6 +266,10 @@ if __name__ == "__main__":
 
         if best_sat is not None:
             final_list.setdefault(best_sat, []).append(((x0_start, y0_start), (x0_end, y0_end)))
+            print(best_sat, round(lowest_error, 2), (x0_start, y0_start), (x0_end, y0_end))
+
+        else:
+            pass
 
     print(final_list.items())
     final_image = cv2.cvtColor(scaled_image, cv2.COLOR_GRAY2BGR)
@@ -274,6 +279,9 @@ if __name__ == "__main__":
             cv2.line(final_image, seg[0], seg[1], (0, 255, 0), 3)
             print(f"Streak Detected from Pixel {seg[0]} to {seg[1]} matches the trajectory of satellite {best_sata}")
 
+            if sat_name == "ONEWEB-0534":
+                print([X_start, Y_start, X_end, Y_end], first_points, second_points, error_score)
+            
         first_seg = segments[0]
         text_pos = (first_seg[0][0] + 10, max(20, first_seg[0][1] - 10))
 
@@ -288,6 +296,19 @@ if __name__ == "__main__":
             lineType=cv2.LINE_AA
         )
 
+    star_check = final_image.copy()
+    for [y,x], (ra_deg, dec_deg, _) in zip(header["matched_centroids"], header["matched_stars"]):
+        cv2.circle(star_check,(int(x), int(y)), 50, (255, 255, 0), 5)
+        X,Y,Z = celestial_to_cartesian(ra_deg, dec_deg)
+        packaged = np.array([[[X, Y, Z]]],  dtype=np.float32)
+        projected, _  = cv2.projectPoints(packaged, rotation_vector, translation_vector, K, dist_coeffs)
+        px, py = projected[0, 0]
+        cv2.circle(star_check, (int(px), int(py)), 20, (0, 255, 255), -1)
+        cv2.line(star_check, (int(x), int(y)), (int(px), int(py)), (255, 255, 255), 3)
+
+        print(int(x), int(y), int(px), int(py))
+
+    cv2.imwrite("star_check.jpg", star_check)   
 
     for sat_name, [X_start, Y_start, X_end, Y_end] in visible_satellites.items():
         pt1 = (int(X_start), int(Y_start))

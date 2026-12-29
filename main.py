@@ -146,8 +146,8 @@ if __name__ == "__main__":
     thresh_img,
     rho=1,
     theta=np.pi / 180,
-    threshold=45,       #require denser pixel support along the line
-    minLineLength=55,   
+    threshold=105,       #require denser pixel support along the line
+    minLineLength=150,   
     maxLineGap=12    
     )
 
@@ -171,7 +171,7 @@ if __name__ == "__main__":
     cv2.imwrite("Result Image.jpg", thresh_img)
 
     FOV = image_data.get("FOV")
-    header = get_camera_pointing(scaled_image, FOV)
+    header = get_camera_pointing(signal, FOV)
     print(header)
     #now need to check if RA and others are not none, and this is for my camera, different from what we get in phases\time_earth_satellites.py  
     if header.get("RA") is None:
@@ -206,9 +206,12 @@ if __name__ == "__main__":
     # 5. Compress R into the 3x1 vector OpenCV expects, with zero position shift
     rotation_vector, _ = cv2.Rodrigues(R)
     translation_vector = np.zeros((3, 1), dtype=np.float32)
+    
+    # 6. Lens Distortion (Assuming a perfect pinhole camera)
+    k1 = +header["distortion"]
+    dist_coeffs = np.array([[k1], [0.0], [0.0], [0.0]], dtype=np.float32)
+    print("dist coeff are", dist_coeffs)
 
-    # 4. Lens Distortion (Assuming a perfect pinhole camera)
-    dist_coeffs = np.zeros((4, 1), dtype=np.float32)
 
     #the tangent fx and fy maths
     #also coverting fov to radians, which will give real focal length
@@ -275,6 +278,19 @@ if __name__ == "__main__":
                 Y_min - M <= y0_end <= Y_max + M,
                 ]):
 
+                """angle difference check
+                ompute the angle of the Hough segment and the angle of the predicted satellite track
+                and skip any candidate whose direction differs by more than ~5°–10° (remembering a line segment can point either forward or backward by 180°). 
+                That stops a random star trail or crossing streak from ever matching a passing red line
+                """
+                hough_streak = np.degrees(np.arctan2(y0_end - y0_start, x0_end - x0_start))
+                predicted_path = np.degrees(np.arctan2(Y_end - Y_start, X_end - X_start))
+
+                raw_diff = (abs(hough_streak - predicted_path) % 180)
+                folded_gap = min(raw_diff, 180.0 - raw_diff)
+                if folded_gap > 10:
+                    continue
+
                 first_points = point_to_line_distance(x0_start, y0_start, X_start, Y_start, X_end, Y_end)
                 second_points = point_to_line_distance(x0_end, y0_end, X_start, Y_start, X_end, Y_end)
 
@@ -297,9 +313,6 @@ if __name__ == "__main__":
         for seg in segments:
             cv2.line(final_image, seg[0], seg[1], (0, 255, 0), 3)
             print(f"Streak Detected from Pixel {seg[0]} to {seg[1]} matches the trajectory of satellite {best_sata}")
-
-            if sat_name == "ONEWEB-0534":
-                print([X_start, Y_start, X_end, Y_end], first_points, second_points, error_score)
             
         first_seg = segments[0]
         text_pos = (first_seg[0][0] + 10, max(20, first_seg[0][1] - 10))

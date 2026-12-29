@@ -60,5 +60,6 @@ and apparently cv2 project points also dont check it since it projects 3d points
 
 -Tuesday december 29
 {added -  #Noise-adaptive cutoff for threshold image, using median absulte division rahter than standard deviation so no one stars takles the whole deviation for itself, and tweaked some settings for hough lines, and changed some read me
-
+ addded distortin for distance coeff
+ and added an angle difference check ompute the angle of the Hough segment and the angle of the predicted satellite track although it doesnt find any streaks rn
 }

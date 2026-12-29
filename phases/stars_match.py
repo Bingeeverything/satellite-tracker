@@ -30,11 +30,11 @@ def get_camera_pointing(image, fov_estimate, save_debug_overlay=True):
 
     star_centroids = tetra3.get_centroids_from_image(
         image=pil_image,
-        sigma=12.0,
+        sigma=6.0,
         bg_sub_mode="local_median",
-        downsample=1,
-        min_area=5,
-        max_area=250,
+        downsample=4,
+        min_area=3,
+        max_area=340,
         binary_open=True,
     )
 

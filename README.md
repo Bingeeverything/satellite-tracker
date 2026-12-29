@@ -2,7 +2,7 @@
 
 A Python tool (work in progress) that takes long-exposure night-sky `.dng` photos from a smartphone, detects satellite streaks, plate solves the starfield offline, and matches those streaks against historical NORAD orbital data to figure out which satellite crossed the frame
 
-Tested primarily on 16-bit Linear DNG captures from a Samsung Galaxy S24 Ultra (~76° horizontal FOV).
+Tested primarily on 16-bit Linear DNG captures from a Samsung Galaxy S24 Ultra with varying FOV.
 
 ## How it works
 
@@ -14,7 +14,7 @@ Tested primarily on 16-bit Linear DNG captures from a Samsung Galaxy S24 Ultra (
 
 ## Sample outputs (WIP)
 
-| Streak detection (`Result Image.jpg`) | Star-check diagnostic (`star_check.jpg`) |
+| Streak detection (`verified_overlay.jpg`) | Star-check diagnostic (`star_check.jpg`) |
 | :---: | :---: |
 | ![Detected streaks](verified_overlay.jpg) | ![Star check overlay](star_check.jpg) |
 

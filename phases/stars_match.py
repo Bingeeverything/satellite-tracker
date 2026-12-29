@@ -46,8 +46,8 @@ def get_camera_pointing(image, fov_estimate, save_debug_overlay=True):
         draw = ImageDraw.Draw(debug_img)
         for idx, (y, x) in enumerate(star_centroids):
             color = (255, 0, 0) if idx < 25 else (0, 255, 255)
-            r = 14 if idx < 25 else 8
-            draw.ellipse((x - r, y - r, x + r, y + r), outline=color, width=2)
+            r = 50 if idx < 25 else 30
+            draw.ellipse((x - r, y - r, x + r, y + r), outline=color, width=6)
         debug_img.save("debug_centroids.jpg")
 
     result = t3.solve_from_centroids(

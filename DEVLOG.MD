@@ -48,12 +48,17 @@ although this took way too long, and i had to stop so much, because after minute
 -forgot to change the hardcoded height and width in time earth satellties}
 
 
--Monday Tuesday 28
+-Monday December 28
 {found out that i had ignored a main import, and the output is again inally working, although only one yet, after increasing thr max area and increasing the match_radius, now will try to check if the result was real and not fake stuff
--Added a star check, and omg it looks so beautiful, im goonna add it to my readme but its job was t tests whether tetra3 and your camera model (R, K, and dist_coeffs) actually agree on where fixed stars belong, ignoring satellite timing, exposure length, and TLEs completely.
+-Added a star check, and omg it looks so beautiful, im goonna add it to my readme but its job was t tests whether tetra3 and my camera model (R, K, and dist_coeffs) actually agree on where fixed stars belong, ignoring satellite timing, exposure length, and TLEs completely.
 - added a Z cam cehck, since alt > 0 is not enoughm, as alt only filters for altiude abvoe the horizon but even then my phone can be in one direction while sats that are not even in the pic are coming in the pic
 and apparently cv2 project points also dont check it since it projects 3d points onto 2d image by dividing sideways positon by depth, so it doesnt check if z is - or + 
 
 - there is no timezone bug
 - well turned out tetra 3 was doing a lazy job and identifying fake stars, and match radius let it choose far away stars from their actual position, the even the previous solves were right under the limit, so it quit trying again and again when it stumbled to a random sky image
 - will try out some fixes now}
+
+-Tuesday december 29
+{added -  #Noise-adaptive cutoff for threshold image, using median absulte division rahter than standard deviation so no one stars takles the whole deviation for itself, and tweaked some settings for hough lines, and changed some read me
+
+}

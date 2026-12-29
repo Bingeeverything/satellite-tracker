@@ -22,7 +22,7 @@ load_dotenv()
 
 #created a env file to store my exiftool file location
 exiftool_path = os.getenv("EXIFTOOL_PATH", "exiftool")
-dng_path = "images/RUIDd0054f2428904afcb77af9bc53dc4445.dng"
+dng_path = "images/28dec1.dng"
 
 # Master dictionary to hold data for all files
 all_image_data = {}
@@ -116,7 +116,7 @@ if __name__ == "__main__":
     max_pixel = np.percentile(greyscale_image, 99.9)
 
     #making every pixel bigger than 255 to be m,ax 255
-    clipping = np.clip(greyscale_image, None, max_pixel)
+    clipping = np.clip(greyscale_image, 0, max_pixel)
     scaled_image = ((clipping / max_pixel) * 255).astype('uint8')
     cv2.imwrite("scaled_image.jpg", scaled_image)
 
@@ -124,14 +124,33 @@ if __name__ == "__main__":
     blurred = cv2.GaussianBlur(scaled_image, (151,151), 0)
     signal = cv2.subtract(scaled_image, blurred)
 
-    _, thresh_img = cv2.threshold(signal, 6, 255, cv2.THRESH_BINARY)
+    #Noise-adaptive cutoff instead of hardcoded 6
+    #measure background sky noise to automatically set a brightness cutoff that hides grain and keeps only bright trails
+    # med = background level, sigma = noise spread, and 4 = how strict the filter is
+    pos = signal[signal > 0]
+    med = int(np.median(pos))
+    mad = np.median(np.abs(pos.astype(np.int16) - med))
+    sigma = 1.4826 * mad
+
+    cutoff = max(6, med + 4 * sigma)
+    _, thresh_img = cv2.threshold(signal, cutoff, 255, cv2.THRESH_BINARY)
+
+
 
     # Detect points that form a line
     """IF some buildiing here, hide it with this"""
     # thresh_img[0:1010, 0:1310] = 0
     # thresh_img[2450:3000, 0:1200] = 0
     
-    lines = cv2.HoughLinesP(thresh_img, 1, np.pi/180, 150, minLineLength=200, maxLineGap=40)
+    lines = cv2.HoughLinesP(
+    thresh_img,
+    rho=1,
+    theta=np.pi / 180,
+    threshold=45,       #require denser pixel support along the line
+    minLineLength=55,   
+    maxLineGap=12    
+    )
+
 
 
     #coordinates
